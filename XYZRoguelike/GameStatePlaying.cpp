@@ -22,6 +22,9 @@ namespace XYZRoguelike
 		factories.emplace(BlockType::ThreeHit, std::make_unique<ThreeHitBlockFactory>());
 		factories.emplace(BlockType::Unbreackable, std::make_unique<UnbreackableBlockFactory>());
 
+		// Инициализация спаунера крипперов
+		m_creeperSpawner = std::make_unique<CreeperSpawner>();
+
 		// Init background
 		background.setSize(sf::Vector2f(SETTINGS.SCREEN_WIDTH, SETTINGS.SCREEN_HEIGHT));
 		background.setPosition(0.f, 0.f);
@@ -38,11 +41,15 @@ namespace XYZRoguelike
 		inputHintText.setOrigin(GetTextOrigin(inputHintText, { 1.f, 0.f }));
 
 		auto platform = std::make_shared<Platform>(sf::Vector2f({ SETTINGS.SCREEN_WIDTH / 2.f, SETTINGS.SCREEN_HEIGHT - SETTINGS.PLATFORM_HEIGHT / 2.f }));
-		gameObjects.emplace_back(platform);		auto ball = std::make_shared<Ball>(sf::Vector2f({ SETTINGS.SCREEN_WIDTH / 2.f, SETTINGS.SCREEN_HEIGHT - SETTINGS.PLATFORM_HEIGHT - SETTINGS.BALL_SIZE / 2.f }));
+		gameObjects.emplace_back(platform);		
+		auto ball = std::make_shared<Ball>(sf::Vector2f({ SETTINGS.SCREEN_WIDTH / 2.f, SETTINGS.SCREEN_HEIGHT - SETTINGS.PLATFORM_HEIGHT - SETTINGS.BALL_SIZE / 2.f }));
 		ball->AddObserver(weak_from_this());
 		gameObjects.emplace_back(ball);
 
 		createBlocks();
+
+		auto platform = std::dynamic_pointer_cast<Platform>(gameObjects[0]);
+		auto ball = std::dynamic_pointer_cast<Ball>(gameObjects[1]);
 
 		// Init sounds
 		gameOverSound.setBuffer(gameOverSoundBuffer);
@@ -81,6 +88,11 @@ namespace XYZRoguelike
 		},
 			SETTINGS.BONUS_DURATION
 			));
+
+		// Инициализация спаунера крипперов после создания игровых объектов
+		m_creeperSpawner = std::make_unique<CreeperSpawner>();
+		InitializeCreeperSystem();
+
 	}
 
 	void GameStatePlayingData::HandleWindowEvent(const sf::Event& event)
@@ -96,7 +108,9 @@ namespace XYZRoguelike
 
 	void GameStatePlayingData::Update(float timeDelta)
 	{
-		static auto updateFunctor = [timeDelta](auto obj) { obj->Update(timeDelta); };
+		auto updateFunctor = [timeDelta](const auto& obj) {
+			if (obj) obj->Update(timeDelta);
+			};
 
 		std::for_each(gameObjects.begin(), gameObjects.end(), updateFunctor);
 		std::for_each(blocks.begin(), blocks.end(), updateFunctor);
@@ -135,6 +149,52 @@ namespace XYZRoguelike
 		if (needInverseDirY) {
 			ball->InvertDirectionY();
 		}
+
+		// Обновляем бонусы
+		for (auto& [bonusType, bonus] : bonuses) {
+			bonus.Update(timeDelta);
+		}
+
+
+		// Обновление крипперов
+		if (m_creeperSpawner)
+		{
+			m_creeperSpawner->Update(timeDelta);
+		}
+
+		// Обновляем и проверяем крипперы
+		for (auto& creeper : m_creepers)
+		{
+			if (creeper)
+			{
+				creeper->Update(timeDelta);
+
+				// Проверка столкновения криппера с мячом
+				auto ball = std::dynamic_pointer_cast<Ball>(gameObjects[1]);
+				if (ball && creeper->CheckCollision(ball))
+				{
+					// Криппер получает урон
+					creeper->TakeDamage(10);
+
+					// Мяч отскакивает
+					ball->InvertDirectionY();
+
+					// Проверяем, уничтожен ли криппер
+					if (creeper->IsDead())
+					{
+						// Увеличиваем счёт
+						// ...
+					}
+				}
+			}
+		}
+
+		// Удаляем уничтоженных крипперов
+		auto it = std::remove_if(m_creepers.begin(), m_creepers.end(),
+			[](const auto& creeper) {
+				return !creeper || creeper->IsDead();
+			});
+		m_creepers.erase(it, m_creepers.end());
 	}
 
 	void GameStatePlayingData::Draw(sf::RenderWindow& window)
@@ -143,6 +203,34 @@ namespace XYZRoguelike
 		window.draw(background);
 
 		static auto drawFunc = [&window](auto block) { block->Draw(window); };
+
+		// Отрисовка игровых объектов
+		for (const auto& obj : gameObjects)
+		{
+			if (obj) obj->Draw(window);
+		}
+
+		// Отрисовка блоков
+		for (const auto& block : blocks)
+		{
+			if (block) block->Draw(window);
+		}
+
+		// Отрисовка крипперов
+		for (const auto& creeper : m_creepers)
+		{
+			if (creeper) creeper->Draw(window);
+		}
+
+		// Отрисовка UI
+		scoreText.setOrigin(GetTextOrigin(scoreText, { 0.f, 0.f }));
+		scoreText.setPosition(10.f, 10.f);
+		window.draw(scoreText);
+
+		sf::Vector2f viewSize = window.getView().getSize();
+		inputHintText.setPosition(viewSize.x - 10.f, 10.f);
+		window.draw(inputHintText);
+
 		// Draw game objects
 		std::for_each(gameObjects.begin(), gameObjects.end(), drawFunc);
 		std::for_each(blocks.begin(), blocks.end(), drawFunc);
@@ -160,20 +248,30 @@ namespace XYZRoguelike
 	{
 		if (currentLevel >= levelLoder.GetLevelCount() - 1) {
 			Game& game = Application::Instance().GetGame();
-
 			game.WinGame();
 		}
 		else
 		{
-			std::shared_ptr <Platform> platform = std::dynamic_pointer_cast<Platform>(gameObjects[0]);
-			std::shared_ptr<Ball> ball = std::dynamic_pointer_cast<Ball>(gameObjects[1]);
-			platform->restart();
-			ball->restart();
+			auto platform = std::dynamic_pointer_cast<Platform>(gameObjects[0]);
+			auto ball = std::dynamic_pointer_cast<Ball>(gameObjects[1]);
+
+			if (platform) platform->restart();
+			if (ball) ball->restart();
 
 			blocks.clear();
+			m_creepers.clear(); // Очищаем крипперов при смене уровня
+
+			if (m_creeperSpawner)
+			{
+				m_creeperSpawner->Clear();
+			}
+
 			++currentLevel;
 			createBlocks();
+			InitializeCreeperSystem(); // Переинициализируем крипперов для нового уровня
 		}
+
+
 	}
 
 	void GameStatePlayingData::createBlocks() 
@@ -249,4 +347,32 @@ namespace XYZRoguelike
 			}
 		}
 	}
+
+	void GameStatePlayingData::InitializeCreeperSystem()
+	{
+		auto platform = std::dynamic_pointer_cast<Platform>(gameObjects[0]);
+
+		if (platform && m_creeperSpawner)
+		{
+			CreeperSpawner::SpawnConfig config;
+			config.minCreepers = 2;
+			config.maxCreepers = 4;
+			config.minSpeed = 100.0f;
+			config.maxSpeed = 200.0f;
+			config.minHealth = 50;
+			config.maxHealth = 100;
+			config.spawnRadius = 200.0f;
+
+			// Устанавливаем функцию проверки позиции
+			config.positionValidator = [this](const sf::Vector2f& pos) {
+				return IsValidSpawnPosition(pos);
+				};
+
+			m_creeperSpawner->Initialize(platform, config);
+
+			// Спауним крипперов и добавляем их в массив
+			auto newCreepers = m_creeperSpawner->SpawnCreepers();
+			m_creepers.insert(m_creepers.end(), newCreepers.begin(), newCreepers.end());
+		}
+
 }

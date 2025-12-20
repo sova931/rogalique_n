@@ -8,6 +8,8 @@
 #include "BlockFactory.h"
 #include "IObserver.h"
 #include "Bonus.h"
+#include "Creeper.h"
+#include "CreeperSpawner.h"
 
 #include <unordered_map>
 
@@ -24,8 +26,7 @@ namespace XYZRoguelike
 
 		Count
 	};
-
-	class GameStatePlayingData : public GameStateData, public IObserver, public std::enable_shared_from_this<GameStatePlayingData>
+	class GameStatePlayingData : public GameStateData, public IObserver, public std::enable_shared_from_this<GameStatePlayingData> 
 	{
 	public:
 		void Init() override;
@@ -52,6 +53,10 @@ namespace XYZRoguelike
 		std::vector<std::shared_ptr<GameObject>> gameObjects;
 		std::vector<std::shared_ptr<Block>> blocks;
 
+		// Creeper system
+		std::unique_ptr<CreeperSpawner> m_creeperSpawner;
+		std::vector<std::shared_ptr<Creeper>> m_creepers;
+
 		// UI data
 		sf::Text scoreText;
 		sf::Text inputHintText;
@@ -69,6 +74,15 @@ namespace XYZRoguelike
 		LevelLoader levelLoder;
 		int currentLevel = 0;
 
+		/// <summary>
+/// Инициализация системы крипперов
+/// </summary>
+		void InitializeCreeperSystem();
+
+		/// <summary>
+		/// Проверка валидности позиции для спауна криппера
+		/// </summary>
+		bool IsValidSpawnPosition(const sf::Vector2f& position) const;
 
 		//Bonus
 		std::map<BonusType, Bonus> bonuses;
