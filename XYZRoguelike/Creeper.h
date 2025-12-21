@@ -1,40 +1,22 @@
 #pragma once
 
-#include "GameObject.h"
-#include "Collidable.h"
+#include "AI.h"
 #include "Ball.h"
+#include "Collidable.h"
+#include "GameObject.h"
 #include <memory>
 
 namespace XYZRoguelike
 {
     /// <summary>
-    /// Простой ИИ для управления движением криппера
-    /// </summary>
-    class SimpleAI
-    {
-    public:
-        SimpleAI() = default;
-
-        void SetTarget(const sf::Vector2f& targetPosition);
-        void Update(float timeDelta);
-        sf::Vector2f GetDirection() const;
-        sf::Vector2f GetPosition() const;
-
-        void SetPosition(const sf::Vector2f& position);
-
-    private:
-        sf::Vector2f m_position;
-        sf::Vector2f m_targetPosition;
-        sf::Vector2f m_direction;
-    };
-
-    /// <summary>
-    /// Класс криппера - вражеского персонажа, который преследует игрока
+    /// Creeper class - enemy character that chases the player
+    /// Uses XYZEngine's AI system for movement
     /// </summary>
     class Creeper : public GameObject, public Collidable
     {
-    public:
-        Creeper(const sf::Vector2f& position);
+      public:
+        Creeper(const sf::Vector2f& position, XYZEngine::GameObject* playerTarget = nullptr);
+        ~Creeper();
 
         void Update(float timeDelta) override;
         void Draw(sf::RenderWindow& window) override;
@@ -47,17 +29,39 @@ namespace XYZRoguelike
         sf::Vector2f GetPosition() const override;
         void SetPosition(const sf::Vector2f& position) override;
 
-        bool IsDead() const { return m_health <= 0; }
+        bool IsDead() const
+        {
+            return m_health <= 0;
+        }
         void TakeDamage(int damage);
 
-    private:
-        std::unique_ptr<SimpleAI> m_ai;
-        std::weak_ptr<GameObject> m_target;
-        sf::CircleShape m_shape;
+        // Getters for stats
+        int GetHealth() const
+        {
+            return m_health;
+        }
+        int GetDamage() const
+        {
+            return m_damage;
+        }
+        float GetSpeed() const
+        {
+            return m_speed;
+        }
+
+        // Get the underlying AI GameObject
+        XYZEngine::GameObject* GetAIGameObject() const;
+
+      private:
+        std::unique_ptr<AI> m_ai;           // Uses XYZEngine AI system
+        std::weak_ptr<GameObject> m_target; // Target for collision detection
+        sf::CircleShape m_shape;            // Visual representation
         float m_speed;
         int m_health;
         int m_damage;
+        bool m_isInitialized = false;
 
         void HandleMovement(float timeDelta);
+        void InitializeAI(const sf::Vector2f& position, XYZEngine::GameObject* playerTarget);
     };
-}
+} // namespace XYZRoguelike
