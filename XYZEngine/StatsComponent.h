@@ -1,5 +1,7 @@
 #pragma once
+#include <algorithm>
 #include "Component.h"
+#include "Logger.h"
 
 namespace XYZEngine
 {
@@ -7,6 +9,8 @@ namespace XYZEngine
 	{
 
 	public:
+		void Update(float) override {}
+		void Render() override {}
 		StatsComponent(GameObject* gameObject, float health, float armor)
 			: Component(gameObject), maxHealth(health), currentHealth(health), armor(armor)
 		{
@@ -16,6 +20,7 @@ namespace XYZEngine
 		float GetCurrentHealth() const { return currentHealth; }
 		float GetMaxHealth() const { return maxHealth; }
 		float GetArmor() const { return armor; }
+		void SetCurrentHealth(float value) { currentHealth = std::max(0.f, std::min(maxHealth, value)); }
 
 		void TakeDamage(float damage)
 		{

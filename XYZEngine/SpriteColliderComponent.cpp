@@ -31,12 +31,6 @@ namespace XYZEngine
 	}
 	void SpriteColliderComponent::Render()
 	{
-		sf::RectangleShape rectangle(sf::Vector2f(bounds.width, bounds.height));
-		rectangle.setPosition(bounds.left, bounds.top);
-		rectangle.setFillColor(sf::Color::Transparent);
-		rectangle.setOutlineColor(sf::Color::White);
-		rectangle.setOutlineThickness(4);
-
-		RenderSystem::Instance()->Render(rectangle);
+		// Collision bounds are debug geometry, not part of the game scene.
 	}
 }

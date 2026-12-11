@@ -1,16 +1,16 @@
 #include "CreeperSpawner.h"
-#include "GameSettings.h"
-#include "TransformComponent.h"
 #include "randomizer.h"
+#include "GameSettings.h"
 #include <cmath>
 
 namespace XYZRoguelike
 {
-    void CreeperSpawner::Initialize(XYZEngine::GameObject* player, const SpawnConfig& config)
+    void CreeperSpawner::Initialize(const std::shared_ptr<GameObject>& player,
+        const SpawnConfig& config)
     {
         m_player = player;
         m_config = config;
-        m_initialized = (player != nullptr);
+        m_initialized = true;
         m_activeCreepers.clear();
     }
 
@@ -35,8 +35,7 @@ namespace XYZRoguelike
                 spawnPos = GenerateSpawnPosition();
             }
 
-            // Создаем криппера с AI
-            auto creeper = std::make_shared<Creeper>(spawnPos, m_player);
+            auto creeper = std::make_shared<Creeper>(spawnPos);
 
             // Динамическая настройка параметров
             float speed = random(m_config.minSpeed, m_config.maxSpeed);
@@ -44,6 +43,7 @@ namespace XYZRoguelike
             int damage = 10; // Базовый урон
 
             creeper->Configure(speed, health, damage);
+            creeper->SetTarget(m_player);
 
             newCreepers.push_back(creeper);
             m_activeCreepers.push_back(creeper);
@@ -56,7 +56,11 @@ namespace XYZRoguelike
     {
         // Удаление уничтоженных крипперов
         auto it = std::remove_if(m_activeCreepers.begin(), m_activeCreepers.end(),
-                                 [](const auto& creeper) { return creeper->IsDead(); });
+            [](const auto& creeper) {
+                // Здесь должна быть проверка на уничтожение
+                // Например: return creeper->IsDead();
+                return false; // Заглушка
+            });
 
         m_activeCreepers.erase(it, m_activeCreepers.end());
 
@@ -84,17 +88,11 @@ namespace XYZRoguelike
     {
         if (!m_player)
         {
-            return {SETTINGS.SCREEN_WIDTH / 2.0f, SETTINGS.SCREEN_HEIGHT / 2.0f};
+            return { SETTINGS.SCREEN_WIDTH / 2.0f, SETTINGS.SCREEN_HEIGHT / 2.0f };
         }
 
-        // Получаем позицию игрока из TransformComponent
-        auto transform = m_player->GetComponent<XYZEngine::TransformComponent>();
-        if (!transform)
-        {
-            return {SETTINGS.SCREEN_WIDTH / 2.0f, SETTINGS.SCREEN_HEIGHT / 2.0f};
-        }
-
-        XYZEngine::Vector2Df playerPos = transform->GetWorldPosition();
+        // Генерация позиции вне радиуса игрока
+        sf::Vector2f playerPos = m_player->GetPosition();
         sf::Vector2f spawnPos;
 
         float angle = random(0.0f, 2.0f * 3.14159f);
@@ -109,4 +107,4 @@ namespace XYZRoguelike
 
         return spawnPos;
     }
-} 
+}

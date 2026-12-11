@@ -10,7 +10,7 @@ XYZRoguelike::Wall::Wall(const XYZEngine::Vector2Df position, int textureMapInde
 
 	auto renderer = gameObject->AddComponent<XYZEngine::SpriteRendererComponent>();
 	renderer->SetTexture(*XYZEngine::ResourceSystem::Instance()->GetTextureMapElementShared("level_walls", textureMapIndex));
-	renderer->SetPixelSize(128, 128);
+	renderer->SetPixelSize(64, 64);
 
 	auto rigidbody = gameObject->AddComponent<XYZEngine::RigidbodyComponent>();
 	rigidbody->SetKinematic(true);

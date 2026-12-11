@@ -8,5 +8,5 @@ XYZRoguelike::Floor::Floor(const XYZEngine::Vector2Df& position, int textureMapI
 
 	auto renderer = gameObject->AddComponent<XYZEngine::SpriteRendererComponent>();
 	renderer->SetTexture(*XYZEngine::ResourceSystem::Instance()->GetTextureMapElementShared("level_floors", textureMapIndex));
-	renderer->SetPixelSize(128, 128);
+	renderer->SetPixelSize(64, 64);
 }

@@ -9,6 +9,8 @@ namespace XYZEngine
 	class AttackComponent : public Component
 	{
 	public:
+		void Update(float) override {}
+		void Render() override {}
 		AttackComponent(GameObject* gameObject, float attackPower) : Component(gameObject), attackPower(attackPower)
 		{
 

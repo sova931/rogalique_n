@@ -12,6 +12,7 @@ namespace XYZEngine
 		SpriteMovementAnimationComponent(GameObject* gameObject);
 
 		void Initialize(const std::string& textureMapName, float newFramerate);
+		int GetCurrentFrame() const { return frame; }
 
 		void Update(float deltaTime) override;
 		void Render() override;

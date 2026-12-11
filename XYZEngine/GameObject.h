@@ -51,10 +51,10 @@ namespace XYZEngine
 		{
 			if constexpr (!std::is_base_of<Component, T>::value)
 			{
-				std::cout << "T must be derived from Component." << std;; endl;
+				std::cout << "T must be derived from Component." << std::endl;
 				return nullptr;
 			}
-			T* newComponent = new T(std::forward<Args>(args)...);
+			T* newComponent = new T(this, std::forward<Args>(args)...);
 			components.push_back(newComponent);
 
 			return newComponent;
